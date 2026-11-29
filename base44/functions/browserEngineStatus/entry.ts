@@ -7,12 +7,18 @@
 
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { probeEngine } from '../../shared/browserEngine.ts';
+import { guardQuota, quotaRefusal } from '../../shared/quota.ts';
 
 export default async function (req) {
   try {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+
+    // Every call reaches the operator's runner and reads the stored engine keys,
+    // so it is capped rather than left open to a polling script.
+    const quota = await guardQuota(base44, user, 'engine_status', 30);
+    if (!quota.allowed) return quotaRefusal(quota);
 
     const status = await probeEngine();
     console.log(

@@ -7,6 +7,7 @@
 
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { runGapAudit } from '../../shared/gapAudit.ts';
+import { guardQuota, quotaRefusal } from '../../shared/quota.ts';
 
 // One gap audit: the lead surface plus up to three winners, read once each.
 // The result is written to GapAudit before it is returned. An unrecorded comparison
@@ -27,6 +28,11 @@ export default async function (req) {
       ? body.winner_urls.filter((value) => typeof value === 'string' && value.trim()).slice(0, 4)
       : [];
     if (!winners.length) return Response.json({ error: 'Add at least one winner surface to compare against.' }, { status: 400 });
+
+    // Four surfaces are read per pass and a record is written for each one, so the
+    // path is capped like every other pass in the lab.
+    const quota = await guardQuota(base44, user, 'gap_audit', 10);
+    if (!quota.allowed) return quotaRefusal(quota);
 
     const audit = await runGapAudit({ lead, winners });
 
