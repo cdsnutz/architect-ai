@@ -33,16 +33,16 @@ function secret(name: string) {
   }
 }
 
-// The licence key is a credential: it is read, reported only as present (with
-// its last four characters so the operator can tell which key is installed),
-// and never returned in full or written to a log.
+// The licence key is a credential: it is read and reported only as present.
+// No part of its value — not even a trailing fragment — is returned to a caller,
+// written to a log or put on screen: a fragment is still key material, and the
+// operator reads which key is installed in the Secrets page instead.
 export function engineConfig() {
   const key = secret("CLOAKBROWSER_LICENSE_KEY");
   return {
     url: secret("CLOAKBROWSER_CDP_URL").replace(/\/+$/, ""),
     token: secret("CLOAKBROWSER_CDP_TOKEN"),
-    key_present: Boolean(key),
-    key_suffix: key ? key.slice(-4) : ""
+    key_present: Boolean(key)
   };
 }
 
@@ -224,14 +224,14 @@ export async function probeEngine() {
   const runner = runnerConfig();
   if (runner.url) return probeRunner(runner);
 
-  const { url, token, key_present, key_suffix } = engineConfig();
+  const { url, token, key_present } = engineConfig();
 
   if (!url) {
     if (key_present) {
       return {
         ...ENGINE,
         transport: "sdk",
-        licence: "installed · ****" + key_suffix,
+        licence: "installed",
         configured: true,
         reachable: false,
         runner: RUNNER,
@@ -286,7 +286,7 @@ export async function probeEngine() {
       ...ENGINE,
       host: hostOf(url),
       transport: "cdp",
-      licence: key_present ? "installed · ****" + key_suffix : "not installed",
+      licence: key_present ? "installed" : "not installed",
       configured: true,
       reachable: true,
       browser: String(data.Browser || ""),
